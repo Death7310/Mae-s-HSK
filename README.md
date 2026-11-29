@@ -50,22 +50,24 @@ sentence; "Reviewed" counts those that also passed the independent second pass.
 | New HSK 2 | 200 | 200 | 200 | 175 | 10 | 78 |
 | New HSK 3 | 500 | 500 | 500 | 455 | 10 | 96 |
 | New HSK 4 | 1,000 | 1,000 | 1,000 | 836 | 10 | 95 |
-| New HSK 5 | 1,600 | 1,600 | 1,054 | 1,355 | – | – |
-| New HSK 6 | 1,800 | 0 | 0 | 1,374 | – | – |
+| New HSK 5 | 1,600 | 1,600 | 1,600 | 1,355 | 10 | 70 |
+| New HSK 6 | 1,800 | 1,800 | 1,800 | 1,374 | 10 | 50 |
 | Old HSK 1 | 150 | 150 | 150 | 143 | | |
 | Old HSK 2 | 151 | 151 | 151 | 139 | | |
 | Old HSK 3 | 300 | 300 | 300 | 285 | | |
-| Old HSK 4 | 600 | 597 | 590 | 560 | | |
-| Old HSK 5 | 1,300 | 947 | 720 | 1,186 | | |
-| Old HSK 6 | 2,500 | 131 | 89 | 2,123 | | |
+| Old HSK 4 | 600 | 600 | 600 | 560 | | |
+| Old HSK 5 | 1,300 | 1,183 | 1,183 | 1,186 | | |
+| Old HSK 6 | 2,500 | 837 | 837 | 2,123 | | |
 <!-- status:end -->
 
 - Old HSK dialogues and grammar reuse the new-HSK content of the same level number.
-- Levels 1-2 were written by the strongest model (about 5% of entries corrected in
-  review). From level 3 up a cheaper model wrote the entries and a stronger one
-  reviewed them, correcting 20-30% of entries, some of them real sense errors.
-  The review fixed what it found, but those levels deserve a second review pass
-  and are where a native proofread matters most.
+- Levels 1-2 and level 6 were written by the strongest model (about 5% and 8% of
+  entries corrected in review). Levels 3-5 were written by a cheaper model and
+  reviewed by a stronger one, which corrected 20-30% of entries, some of them
+  real sense errors. The review fixed what it found, but levels 3-5 deserve a
+  second review pass and are where a native proofread matters most.
+- No entry has been checked by a person yet. `data/content/NATIVE_CHECK.md`
+  lists the items the authors and reviewers were least sure of.
 - Words without Persian yet show their English gloss instead.
 - Words without a human recording use the device's own Mandarin voice when one
   is installed.
@@ -92,7 +94,8 @@ draft until a Persian-speaking Chinese teacher has gone through it.
 
 **Android** — every build on GitHub Actions ("Build app" workflow) produces
 `mae-hsk-<n>.apk` as a downloadable artifact. Copy it to the phone and open it
-(allow "install unknown apps"). It is a debug-signed build: see *Known limits*.
+(allow "install unknown apps"). How builds are signed, and what that means for
+updating: *Signing the Android app*.
 
 **Web / iPhone / desktop** — the same workflow produces `mae-hsk-web`, a folder
 of static files. Host it on any static web server (GitHub Pages works), open it
@@ -169,6 +172,24 @@ every session without being repeated:
   every prompt and warns when the conversation has grown long enough that a new
   session is cheaper.
 
+### Signing the Android app
+
+Android installs an update over an app only when both are signed with the same
+key. CI signs every APK with the project key, `app/signing/mae-hsk.p12`
+(`app/signing/sign-apk.sh`), and checks the result against
+`app/signing/cert-sha256.txt`.
+
+- The key file is encrypted (AES-256) with a 32-character random password. The
+  password is not in the repository: it is the repository secret
+  `ANDROID_KEYSTORE_PASSWORD` (*Settings → Secrets and variables → Actions*).
+- Without the secret (a fork, or before it is set) the build still succeeds and
+  shows a warning; that APK is signed with a key made for that one build and
+  does not install over other builds.
+- Keep a copy of the password outside GitHub, because a secret cannot be read
+  back. If it is lost, a new key has to be made and every user reinstalls once.
+- The first build signed with the project key does not install over an older
+  build: back up (*Settings → Back up progress*), uninstall, install, restore.
+
 ## Sources and licences
 
 | Source | Used for | Licence |
@@ -199,8 +220,8 @@ not redistributable, even though copies circulate online.
   bundled yet.
 - **About 18% of words have no human recording** (mostly modern vocabulary:
   手机, 超市 …). They fall back to the device voice.
-- **The APK is debug-signed.** Each CI build is signed with a throw-away key,
-  so installing a newer build over an older one can fail until the old one is
-  uninstalled — export a backup first (*Settings → Back up progress*). A fixed
-  signing key fixes this.
+- **Updating needs the signing secret.** Until the repository secret
+  `ANDROID_KEYSTORE_PASSWORD` is set, each build is signed with a throw-away
+  key and does not install over another build (see *Signing the Android app*).
+  The APK is a debug build and is not on an app store.
 - Levels 7–9 and a tone-pair listening trainer are not built yet.
