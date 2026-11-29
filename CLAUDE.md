@@ -60,9 +60,15 @@ Update this when it changes. Figures: the status table in `README.md`.
   and levels 3–5. After it: old-HSK-only words
   (`tools/content_status.py --pending hsk2-L5`, `hsk2-L6`), levels 7–9, a
   tone-pair trainer, sentence translation.
+- The app ships for Android, Windows, macOS and the web. The Windows and macOS
+  app is `desktop/` (Electron, its own `package.json`; `npm ci` there only for
+  desktop work). Its installers are built and tested only in CI ("Build app",
+  job `desktop`); they are unsigned. Details: *The desktop app* in `README.md`.
 - Before content or data work in a new container: `pip install pypinyin` and
   `npm ci` in `app/`. The checkers and `tools/build_data.py` stop without them.
 - After a data rebuild: `cd app && npm test && npm run build && node tests/e2e/smoke.mjs`.
+- After a change to `desktop/` or `app/tests/e2e/flows.mjs`:
+  `cd app && npm run build:native && cd ../desktop && xvfb-run -a npm test`.
 
 If you are a subagent: your task prompt outranks the "Token economy" section. Read only the
 files it names; do not load a skill unless the task names it; do not start

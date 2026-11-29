@@ -1,6 +1,7 @@
 name: Build app
 
-# Builds the offline web app (PWA) and the Android APK.
+# Builds the offline web app (PWA), the Android APK, the Windows installer and
+# the macOS disk image.
 # Runs when app code or the built data changes, and on demand from the Actions tab.
 on:
   push:
@@ -11,6 +12,8 @@ on:
       - 'app/*.json'
       - 'app/public/data/manifest.json'
       - 'app/signing/**'
+      - 'app/tests/e2e/flows.mjs'
+      - 'desktop/**'
       - '.github/workflows/build.yml'
   workflow_dispatch:
 
@@ -83,4 +86,94 @@ jobs:
         with:
           name: mae-hsk-android
           path: app/mae-hsk-*.apk
+          retention-days: 30
+
+  # The desktop app (desktop/). Each runner packages its own system's version,
+  # installs it the way a user would and runs the end-to-end test on the
+  # installed copy before anything is uploaded.
+  desktop:
+    name: Desktop app (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            flag: --win
+            artifact: windows
+          - name: macOS
+            os: macos-latest
+            flag: --mac
+            artifact: mac
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            desktop/package-lock.json
+      # Same bundle as the Android app. NATIVE is set here because the
+      # build:native script sets it in a way Windows does not understand.
+      - name: Build web bundle for the app
+        working-directory: app
+        env:
+          NATIVE: '1'
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npx vite build
+      - name: Package
+        working-directory: desktop
+        run: |
+          npm ci
+          npx electron-builder ${{ matrix.flag }} --publish never -c.extraMetadata.version=0.1.${{ github.run_number }}
+      - name: Install and test (Windows)
+        if: runner.os == 'Windows'
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          $setup = Get-Item dist\mae-hsk-*-windows.exe
+          Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem -LiteralPath "$env:LOCALAPPDATA\Programs" -Recurse -Filter "Mae's HSK.exe" | Select-Object -First 1
+          if (-not $exe) { throw 'The installer did not install the app.' }
+          Write-Host "Installed: $($exe.FullName)"
+          node test/smoke.mjs $exe.FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Install and test (macOS)
+        if: runner.os == 'macOS'
+        working-directory: desktop
+        run: |
+          hdiutil attach dist/mae-hsk-*-mac.dmg -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg"
+          cp -R "$RUNNER_TEMP/dmg/Mae's HSK.app" "$RUNNER_TEMP/"
+          hdiutil detach "$RUNNER_TEMP/dmg"
+          app="$RUNNER_TEMP/Mae's HSK.app"
+          bin="$app/Contents/MacOS/Mae's HSK"
+          codesign --verify --deep --strict "$app"
+          codesign --display --verbose=2 "$app"
+          lipo "$bin" -verify_arch x86_64 arm64
+          echo "Needs macOS $(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$app/Contents/Info.plist") or later"
+          node test/smoke.mjs "$bin"
+          # The Intel half of the app, run through Rosetta.
+          if arch -x86_64 /usr/bin/true 2>/dev/null; then
+            printf '#!/bin/sh\nexec arch -x86_64 "%s" "$@"\n' "$bin" > "$RUNNER_TEMP/intel"
+            chmod +x "$RUNNER_TEMP/intel"
+            node test/smoke.mjs "$RUNNER_TEMP/intel"
+          else
+            echo "::warning::Rosetta is not available on this runner: the Intel half of the Mac app was built but not run."
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mae-hsk-${{ matrix.artifact }}
+          path: |
+            desktop/dist/mae-hsk-*-windows.exe
+            desktop/dist/mae-hsk-*-mac.dmg
+          if-no-files-found: error
+          compression-level: 0
           retention-days: 30

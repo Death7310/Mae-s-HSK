@@ -5,9 +5,9 @@ Persian (Farsi)**, with English as an optional intermediary language. The
 interface is Persian and right-to-left; every level is a separate pack, so a
 learner can work on level 3 or level 4 alone.
 
-It runs as an installable web app (PWA) and as an Android app (APK). After the
-first load it needs no network: word lists, audio, stroke data and the Chinese
-keyboard all ship with it.
+It runs as an Android app (APK), as a desktop app for Windows and macOS, and as
+an installable web app (PWA) everywhere else. It needs no network: word lists,
+audio, stroke data and the Chinese keyboard all ship with it.
 
 ## What is in the app
 
@@ -92,15 +92,51 @@ draft until a Persian-speaking Chinese teacher has gone through it.
 
 ## Installing
 
-**Android** — every build on GitHub Actions ("Build app" workflow) produces
-`mae-hsk-<n>.apk` as a downloadable artifact. Copy it to the phone and open it
-(allow "install unknown apps"). How builds are signed, and what that means for
-updating: *Signing the Android app*.
+Every build on GitHub Actions ("Build app" workflow) produces these files as
+downloadable artifacts:
 
-**Web / iPhone / desktop** — the same workflow produces `mae-hsk-web`, a folder
-of static files. Host it on any static web server (GitHub Pages works), open it
-once, then "Add to Home Screen" / "Install". In *Settings → Offline use*,
-download the audio of your level.
+| Device | Artifact | File |
+| --- | --- | --- |
+| Android phone or tablet | `mae-hsk-android` | `mae-hsk-<n>.apk` |
+| Windows laptop, desktop or tablet | `mae-hsk-windows` | `mae-hsk-0.1.<n>-windows.exe` |
+| Mac (MacBook, iMac, Mac mini) | `mae-hsk-mac` | `mae-hsk-0.1.<n>-mac.dmg` |
+| iPhone, iPad, Chromebook, Linux | `mae-hsk-web` | a folder of static files |
+
+Progress is stored on each device separately. To move it, use *Settings → Back
+up progress* on one device and *Restore* on the other; the backup file is the
+same on every platform.
+
+**Android** — copy the APK to the phone or tablet and open it (allow "install
+unknown apps"). How builds are signed, and what that means for updating:
+*Signing the Android app*.
+
+**Windows** (Windows 10 or 11, 64-bit) — run the `.exe`. It installs for the
+current user without administrator rights, adds *Mae's HSK* to the Start menu
+and the desktop, and opens the app. Because the installer is not signed with a
+purchased certificate, Windows shows "Windows protected your PC" the first
+time: choose *More info*, then *Run anyway*. To update, run a newer installer;
+progress is kept. It works by touch on Windows tablets; Windows 11 tablets with
+an ARM processor run it through Windows' built-in emulation.
+
+**Mac** (macOS 13 Ventura or later, Intel and Apple silicon; roughly Macs from
+2017–2018 on, older ones use the web version) — open the `.dmg` and drag
+*Mae's HSK* to *Applications*. The app is not notarised by Apple (that needs a
+paid Apple Developer membership), so macOS refuses the first launch of every
+installed version:
+
+- macOS 15 and later: open the app once, close the warning, then go to *System
+  Settings → Privacy & Security* and choose *Open Anyway*.
+- macOS 14 and earlier: Control-click the app in *Applications*, choose *Open*,
+  then *Open* again.
+
+To update, drag a newer version to *Applications* and replace the old one;
+progress is kept.
+
+**Web (iPhone, iPad and everything else)** — host the `mae-hsk-web` folder on
+any static web server (GitHub Pages works), open it once, then "Add to Home
+Screen" / "Install". In *Settings → Offline use*, download the audio of your
+level. This also works on Windows and Mac, in Chrome, Edge or Safari, without
+the warnings above.
 
 ## Repository layout
 
@@ -110,6 +146,7 @@ app/                 the app (Preact + TypeScript + Vite; PWA; Capacitor for And
   public/data/       generated data packs (built by tools/build_data.py)
   public/audio/      recordings (built by tools/build_audio.py)
   tests/             unit tests (vitest) and an end-to-end smoke test (Playwright)
+desktop/             the Windows and macOS app (Electron): main.js, packaging, end-to-end test
 data/
   raw/               downloaded open datasets (tools/fetch_sources.py)
   content/           authored content: words/, dialogues/, grammar/, staging/
@@ -142,6 +179,17 @@ python3 tools/build_audio.py PATH/TO/audio-cmn/64k
 python3 tools/build_data.py        # everything -> app/public/data
 ```
 
+The desktop app wraps the same bundle as the Android app:
+
+```bash
+cd app && npm run build:native     # the bundle (app/dist)
+cd ../desktop
+npm ci
+npm start              # the app in a window
+npm test               # end-to-end test (Linux without a display: xvfb-run -a npm test)
+npm run dist           # the installer for the system you are on, in desktop/dist
+```
+
 ### Continuing the Persian content
 
 Authoring is resumable at any time; nothing depends on a particular session.
@@ -171,6 +219,28 @@ every session without being repeated:
 - A hook in `.claude/settings.json` runs `tools/economy/context_guard.py` on
   every prompt and warns when the conversation has grown long enough that a new
   session is cheaper.
+
+### The desktop app
+
+`desktop/main.js` opens one window and serves the bundle to it from the app's
+own files under the address `app://mae-hsk/`. The page has no access to
+Node.js, the network or other files, and links that leave the app open in the
+system browser.
+
+- **Do not change the address or the data folder.** Progress is stored per
+  address, in `%APPDATA%\mae-hsk` on Windows and
+  `~/Library/Application Support/mae-hsk` on a Mac. A different scheme, host or
+  folder makes every installed copy start empty.
+- **Nothing is signed with a purchased certificate.** The Mac app carries an
+  "ad hoc" signature, which Apple-silicon Macs need to run anything at all; it
+  does not satisfy Gatekeeper. Removing the first-launch warnings takes an
+  Apple Developer ID with notarisation (macOS) and a code-signing certificate
+  (Windows); electron-builder reads both from environment variables.
+- **No automatic updates.** A newer installer replaces the app and keeps the
+  progress.
+- CI installs each build the way a user would (silent install on Windows, copy
+  out of the disk image on macOS, both processor halves of the Mac app) and
+  runs `desktop/test/smoke.mjs` on the installed copy before uploading it.
 
 ### Signing the Android app
 
@@ -224,4 +294,11 @@ not redistributable, even though copies circulate online.
   `ANDROID_KEYSTORE_PASSWORD` is set, each build is signed with a throw-away
   key and does not install over another build (see *Signing the Android app*).
   The APK is a debug build and is not on an app store.
+- **The Windows and Mac apps show a security warning on first launch**
+  because they are not signed with purchased certificates (see *Installing*).
+  They do not update themselves.
+- **Words without a recording need a Chinese system voice** on Windows and
+  macOS too. Where none is installed they stay silent; on Windows the voice
+  comes with the Chinese language (*Settings → Time & language → Language &
+  region*).
 - Levels 7–9 and a tone-pair listening trainer are not built yet.

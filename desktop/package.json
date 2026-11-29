@@ -1,0 +1,19 @@
+{
+  "name": "mae-hsk",
+  "productName": "Mae's HSK",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Mae's HSK for Windows and macOS: the offline app in a desktop window",
+  "author": "Mae's HSK",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/smoke.mjs",
+    "dist": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0",
+    "playwright-core": "1.65.1"
+  }
+}

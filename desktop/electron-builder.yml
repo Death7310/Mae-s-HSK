@@ -1,0 +1,39 @@
+# Packaging of the desktop app. Electron's own archive holds only main.js; the
+# web bundle (app/dist, the NATIVE=1 build) is copied beside it as resources/web.
+appId: io.github.maehsk
+productName: Mae's HSK
+files:
+  - main.js
+extraResources:
+  - from: ../app/dist
+    to: web
+# Electron's own interface texts (context menus and the like): English and Persian.
+electronLanguages: [en-US, fa]
+publish: null
+
+win:
+  icon: ../app/assets/icon-only.png
+  target:
+    - target: nsis
+      arch: x64
+nsis:
+  # One click, for the current user, no administrator rights. Progress is not
+  # in the install folder and stays when the app is updated or removed.
+  artifactName: mae-hsk-${version}-windows.${ext}
+
+mac:
+  icon: build/icon-mac.png
+  category: public.app-category.education
+  target:
+    - target: dmg
+      arch: universal
+  # No Apple developer certificate: signed "ad hoc", which Apple-silicon Macs
+  # require to run anything. Gatekeeper still asks on first open (see README).
+  identity: '-'
+  hardenedRuntime: false
+dmg:
+  artifactName: mae-hsk-${version}-mac.${ext}
+
+# Not shipped; used to test the packaged app on Linux (electron-builder --linux dir).
+linux:
+  icon: ../app/assets/icon-only.png
