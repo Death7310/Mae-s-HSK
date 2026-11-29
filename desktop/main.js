@@ -49,14 +49,15 @@ const plain = (status, extra) => new Response(null, { status, headers: extra });
 /** Parse a single-range "Range" header; undefined if absent or not understood. */
 function byteRange(header, size) {
   const m = /^bytes=(\d*)-(\d*)$/.exec(header ?? '');
-  if (!m || (m[1] === '' && m[2] === '')) return undefined;
+  if (!m || (m[1] === '' && m[2] === '') || size === 0) return undefined;
   if (m[1] === '') {
     const suffix = Number(m[2]);
-    return suffix > 0 && size > 0 ? { start: Math.max(0, size - suffix), end: size - 1 } : null;
+    return suffix > 0 ? { start: Math.max(0, size - suffix), end: size - 1 } : null;
   }
   const start = Number(m[1]);
-  const end = m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1);
-  return start <= end ? { start, end } : null; // null: not satisfiable
+  if (m[2] !== '' && Number(m[2]) < start) return undefined; // not a range: ignored
+  if (start >= size) return null; // not satisfiable
+  return { start, end: m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1) };
 }
 
 /** Serve app://mae-hsk/<path> from WEB_ROOT. */
@@ -138,7 +139,8 @@ function openOutside(target) {
 function buildMenu() {
   const mac = process.platform === 'darwin';
   return Menu.buildFromTemplate([
-    ...(mac ? [{ role: 'appMenu' }] : [{ role: 'fileMenu' }]),
+    ...(mac ? [{ role: 'appMenu' }] : []),
+    { role: 'fileMenu' }, // Close Window on macOS, Quit elsewhere
     { role: 'editMenu' }, // without it copy and paste shortcuts do nothing on macOS
     {
       label: 'View',
@@ -204,7 +206,10 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    if (!win) return;
+    if (!win) {
+      if (app.isReady()) createWindow(); // macOS keeps running with its window closed
+      return;
+    }
     if (win.isMinimized()) win.restore();
     win.focus();
   });

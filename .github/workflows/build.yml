@@ -111,6 +111,9 @@ jobs:
       run:
         shell: bash
     steps:
+      # Windows runners would otherwise rewrite line ends on checkout; the
+      # bundle should be the same bytes on every system.
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -146,6 +149,12 @@ jobs:
           Write-Host "Installed: $($exe.FullName)"
           node test/smoke.mjs $exe.FullName
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # An update is the installer run again: progress must survive it.
+          node test/update.mjs $exe.FullName first
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait
+          node test/update.mjs $exe.FullName again
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Install and test (macOS)
         if: runner.os == 'macOS'
         working-directory: desktop
@@ -160,6 +169,13 @@ jobs:
           lipo "$bin" -verify_arch x86_64 arm64
           echo "Needs macOS $(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$app/Contents/Info.plist") or later"
           node test/smoke.mjs "$bin"
+          # An update is the app replaced by a new copy: progress must survive it.
+          node test/update.mjs "$bin" first
+          rm -rf "$app"
+          hdiutil attach dist/mae-hsk-*-mac.dmg -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg"
+          cp -R "$RUNNER_TEMP/dmg/Mae's HSK.app" "$RUNNER_TEMP/"
+          hdiutil detach "$RUNNER_TEMP/dmg"
+          node test/update.mjs "$bin" again
           # The Intel half of the app, run through Rosetta.
           if arch -x86_64 /usr/bin/true 2>/dev/null; then
             printf '#!/bin/sh\nexec arch -x86_64 "%s" "$@"\n' "$bin" > "$RUNNER_TEMP/intel"

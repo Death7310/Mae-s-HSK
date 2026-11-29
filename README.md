@@ -235,12 +235,16 @@ system browser.
   "ad hoc" signature, which Apple-silicon Macs need to run anything at all; it
   does not satisfy Gatekeeper. Removing the first-launch warnings takes an
   Apple Developer ID with notarisation (macOS) and a code-signing certificate
-  (Windows); electron-builder reads both from environment variables.
+  (Windows). electron-builder reads both from environment variables; for the
+  Mac, `identity` and `hardenedRuntime` in `desktop/electron-builder.yml` have
+  to be removed as well.
 - **No automatic updates.** A newer installer replaces the app and keeps the
   progress.
 - CI installs each build the way a user would (silent install on Windows, copy
   out of the disk image on macOS, both processor halves of the Mac app) and
   runs `desktop/test/smoke.mjs` on the installed copy before uploading it.
+  `desktop/test/update.mjs` then checks that progress is in the fixed data
+  folder and is still there after the installer runs a second time.
 
 ### Signing the Android app
 
