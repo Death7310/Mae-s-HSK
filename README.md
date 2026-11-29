@@ -98,8 +98,8 @@ downloadable artifacts:
 | Device | Artifact | File |
 | --- | --- | --- |
 | Android phone or tablet | `mae-hsk-android` | `mae-hsk-<n>.apk` |
-| Windows laptop, desktop or tablet | `mae-hsk-windows` | `mae-hsk-0.1.<n>-windows.exe` |
-| Mac (MacBook, iMac, Mac mini) | `mae-hsk-mac` | `mae-hsk-0.1.<n>-mac.dmg` |
+| Windows laptop, desktop or tablet | `mae-hsk-windows` | `mae-hsk-0.1.<n>-windows.exe` (about 170 MB) |
+| Mac (MacBook, iMac, Mac mini) | `mae-hsk-mac` | `mae-hsk-0.1.<n>-mac.dmg` (about 280 MB) |
 | iPhone, iPad, Chromebook, Linux | `mae-hsk-web` | a folder of static files |
 
 Progress is stored on each device separately. To move it, use *Settings → Back
@@ -301,8 +301,8 @@ not redistributable, even though copies circulate online.
 - **The Windows and Mac apps show a security warning on first launch**
   because they are not signed with purchased certificates (see *Installing*).
   They do not update themselves.
-- **Words without a recording need a Chinese system voice** on Windows and
-  macOS too. Where none is installed they stay silent; on Windows the voice
-  comes with the Chinese language (*Settings → Time & language → Language &
-  region*).
+- **Words without a recording need a Chinese system voice** on the desktop
+  too. macOS comes with Mandarin voices. Windows has one only after Chinese is
+  added as a language (*Settings → Time & language → Language & region*);
+  until then those words stay silent.
 - Levels 7–9 and a tone-pair listening trainer are not built yet.
