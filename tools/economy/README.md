@@ -272,6 +272,7 @@ history.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | ebd5a4d8 | 2026-11-27 | Token-economy method, context guard and session rules | 30 | 88k | 387k | 632k / 8.1M / 132k | 7 | 710k / 3.9M / 100k | New input and output were about 9/10 of main-conversation cost; re-reads 8%. One skill load added 99k. Mid- and small-tier agents did checkable work at a fraction of top-tier cost. Independent review corrected the first cost model. |
 | 7d324d62 | 2026-11-27 | Signing key; HSK 5 review; HSK 5-6 dialogues and grammar; HSK 6 words | 55 | 90k | 255k | 319k / 9.7M / 88k | 83 | 3.2M / 23.5M / 870k | 81 agents on the top tier. The 58-agent run hit the 5-hour limit: 8 reviews failed and were re-run from the journal. Strongest author plus review checklist: 8% of entries corrected against 23%. A fresh container lacked pypinyin and node_modules; the tools now stop instead of degrading. |
+| 40aea7db | 2026-11-29 | Desktop app for Windows and macOS (Electron shell, CI installers) | 43 | 87k | 228k | 162k / 7.2M / 85k | 1 | 114k / 861k / 26k | Built inline once, 1 reviewer at medium (114k tokens: 1 medium + 5 low findings, all fixed), and CI on real Windows/macOS runners as the test: both passed first run. Platform work the container cannot run is checked best by a CI job that installs and tests the artifact; read job logs with a small tail, the upload step prints ~45 lines of progress. |
 <!-- ledger:end -->
 
 ## Sources
