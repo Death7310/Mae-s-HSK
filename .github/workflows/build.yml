@@ -3,6 +3,8 @@ name: Build app
 # Builds the offline web app (PWA), the Android APK, the Windows installer and
 # the macOS disk image.
 # Runs when app code or the built data changes, and on demand from the Actions tab.
+# On demand with "release" ticked, it also publishes the three installers on the
+# Releases page (job "release"); a push never does.
 on:
   push:
     paths:
@@ -16,10 +18,17 @@ on:
       - 'desktop/**'
       - '.github/workflows/build.yml'
   workflow_dispatch:
+    inputs:
+      release:
+        description: Publish the installers on the public Releases page
+        type: boolean
+        default: false
 
+# A newer build of a branch replaces the one still running. A release run is
+# kept apart, so that a push cannot stop it half-way through publishing.
 concurrency:
-  group: build-${{ github.ref }}
-  cancel-in-progress: true
+  group: build-${{ github.ref }}${{ inputs.release && '-release' || '' }}
+  cancel-in-progress: ${{ !inputs.release }}
 
 jobs:
   web:
@@ -38,7 +47,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: mae-hsk-web
           path: app/dist
@@ -82,10 +91,13 @@ jobs:
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: bash signing/sign-apk.sh android/app/build/outputs/apk/debug/app-debug.apk mae-hsk-${{ github.run_number }}.apk
-      - uses: actions/upload-artifact@v4
+      # archive: false uploads the file itself, not a zip of it; the artifact
+      # then carries the file's name.
+      - uses: actions/upload-artifact@v7
         with:
-          name: mae-hsk-android
           path: app/mae-hsk-*.apk
+          archive: false
+          if-no-files-found: error
           retention-days: 30
 
   # The desktop app (desktop/). Each runner packages its own system's version,
@@ -100,11 +112,9 @@ jobs:
           - name: Windows
             os: windows-latest
             flag: --win
-            artifact: windows
           - name: macOS
             os: macos-latest
             flag: --mac
-            artifact: mac
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     defaults:
@@ -184,12 +194,94 @@ jobs:
           else
             echo "::warning::Rosetta is not available on this runner: the Intel half of the Mac app was built but not run."
           fi
-      - uses: actions/upload-artifact@v4
+      # The installer itself, not a zip of it (see the Android job).
+      - uses: actions/upload-artifact@v7
         with:
-          name: mae-hsk-${{ matrix.artifact }}
           path: |
             desktop/dist/mae-hsk-*-windows.exe
             desktop/dist/mae-hsk-*-mac.dmg
+          archive: false
           if-no-files-found: error
-          compression-level: 0
           retention-days: 30
+
+  # Publishes the installers of this run on the Releases page, as the files
+  # themselves: public, no GitHub account needed, kept until someone deletes
+  # them. Only for a run started by hand with "release" ticked, and only after
+  # every other job has passed. The release is named after the build:
+  # v0.1.<run number>, the version the installers carry.
+  release:
+    name: Release
+    if: github.event_name == 'workflow_dispatch' && inputs.release
+    needs: [web, android, desktop]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      VERSION: 0.1.${{ github.run_number }}
+      APK: mae-hsk-${{ github.run_number }}.apk
+      EXE: mae-hsk-0.1.${{ github.run_number }}-windows.exe
+      DMG: mae-hsk-0.1.${{ github.run_number }}-mac.dmg
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: app/signing/cert-sha256.txt
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ env.APK }}
+          path: release
+          skip-decompress: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ env.EXE }}
+          path: release
+          skip-decompress: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ env.DMG }}
+          path: release
+          skip-decompress: true
+      - name: Check the files
+        run: |
+          ls -l release
+          for f in "$APK" "$EXE" "$DMG"; do
+            [ -s "release/$f" ] || { echo "::error::$f is missing or empty."; exit 1; }
+          done
+          [ "$(ls release | wc -l)" -eq 3 ] || { echo "::error::Expected the three installers and nothing else."; exit 1; }
+          # An APK signed with a throw-away key (see app/signing/sign-apk.sh)
+          # does not install over other builds: it must not be published.
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          want=$(tr -d ' \n' < app/signing/cert-sha256.txt)
+          if ! "${tools}apksigner" verify --print-certs "release/$APK" | grep -qi "SHA-256 digest: $want"; then
+            echo "::error::$APK is not signed with the project key. Set the ANDROID_KEYSTORE_PASSWORD secret (README, 'Signing the Android app') and run again."
+            exit 1
+          fi
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          tag="v$VERSION"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "::error::Release $tag already exists. Start a new run instead of running this one again."
+            exit 1
+          fi
+          files="$REPO_URL/releases/download/$tag"
+          cat > notes.md <<EOF
+          Download the file for your device:
+
+          | Device | File |
+          | --- | --- |
+          | Android phone or tablet | [$APK]($files/$APK) |
+          | Windows 10 or 11 | [$EXE]($files/$EXE) |
+          | Mac (macOS 13 or later) | [$DMG]($files/$DMG) |
+
+          How to install it, and the warning Windows and macOS show the first time: [Installing]($REPO_URL#installing).
+
+          The two "Source code" files under *Assets* are added by GitHub. They are not needed to install the app.
+          EOF
+          gh release create "$tag" "release/$APK" "release/$EXE" "release/$DMG" \
+            --target "$GITHUB_SHA" --title "Mae's HSK $VERSION" --notes-file notes.md --latest
+          echo "Published: $REPO_URL/releases/tag/$tag" >> "$GITHUB_STEP_SUMMARY"

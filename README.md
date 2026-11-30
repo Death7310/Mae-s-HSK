@@ -92,15 +92,28 @@ draft until a Persian-speaking Chinese teacher has gone through it.
 
 ## Installing
 
-Every build on GitHub Actions ("Build app" workflow) produces these files as
-downloadable artifacts:
+The installers are on the
+[Releases page](https://github.com/Death7310/Mae-s-HSK/releases/latest). That
+link always shows the newest release. The files download as they are, and no
+GitHub account is needed.
 
-| Device | Artifact | File |
-| --- | --- | --- |
-| Android phone or tablet | `mae-hsk-android` | `mae-hsk-<n>.apk` |
-| Windows laptop, desktop or tablet | `mae-hsk-windows` | `mae-hsk-0.1.<n>-windows.exe` (about 170 MB) |
-| Mac (MacBook, iMac, Mac mini) | `mae-hsk-mac` | `mae-hsk-0.1.<n>-mac.dmg` (about 280 MB) |
-| iPhone, iPad, Chromebook, Linux | `mae-hsk-web` | a folder of static files |
+| Device | File |
+| --- | --- |
+| Android phone or tablet | `mae-hsk-<n>.apk` |
+| Windows laptop, desktop or tablet | `mae-hsk-0.1.<n>-windows.exe` (about 170 MB) |
+| Mac (MacBook, iMac, Mac mini) | `mae-hsk-0.1.<n>-mac.dmg` (about 280 MB) |
+| iPhone, iPad, Chromebook, Linux | the web version, below |
+
+The two "Source code" files that GitHub lists next to them are not needed.
+
+A release is published on purpose (*Publishing a release*), not on every
+change. Every build also leaves its files on its own page under *Actions* →
+*Build app* → the run → *Artifacts*. Those are for trying a build before it is
+released: they need a GitHub login and are deleted after 30 days. From there
+the three installers download as the files themselves. `mae-hsk-web`, and
+everything in runs older than number 13, arrives as a `.zip` that has to be
+extracted first (on Windows: right-click → *Extract All*); the installer or
+folder is inside.
 
 Progress is stored on each device separately. To move it, use *Settings → Back
 up progress* on one device and *Restore* on the other; the backup file is the
@@ -132,8 +145,8 @@ installed version:
 To update, drag a newer version to *Applications* and replace the old one;
 progress is kept.
 
-**Web (iPhone, iPad and everything else)** — host the `mae-hsk-web` folder on
-any static web server (GitHub Pages works), open it once, then "Add to Home
+**Web (iPhone, iPad and everything else)** — host the `mae-hsk-web` folder
+(an artifact of every build, see above) on any static web server (GitHub Pages works), open it once, then "Add to Home
 Screen" / "Install". In *Settings → Offline use*, download the audio of your
 level. This also works on Windows and Mac, in Chrome, Edge or Safari, without
 the warnings above.
@@ -245,6 +258,23 @@ system browser.
   runs `desktop/test/smoke.mjs` on the installed copy before uploading it.
   `desktop/test/update.mjs` then checks that progress is in the fixed data
   folder and is still there after the installer runs a second time.
+
+### Publishing a release
+
+On GitHub: *Actions* → *Build app* → *Run workflow*, choose the branch, tick
+*Publish the installers on the public Releases page*, then *Run workflow*. The
+run builds and tests everything as usual (about 15 minutes). If every job
+passes, the `release` job publishes release `v0.1.<n>` with the three
+installers; `<n>` is the run number, the same one the file names carry.
+
+- A push never publishes. Only a run started this way does.
+- The repository is public, so a release is public as soon as it is published.
+  To take one back, delete it on the Releases page, and its tag under *Tags*.
+- Nothing is published if a test fails, or if the APK is not signed with the
+  project key (next section).
+- The link to give to people is
+  `https://github.com/Death7310/Mae-s-HSK/releases/latest`: it always opens the
+  newest release.
 
 ### Signing the Android app
 

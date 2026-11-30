@@ -64,6 +64,10 @@ Update this when it changes. Figures: the status table in `README.md`.
   app is `desktop/` (Electron, its own `package.json`; `npm ci` there only for
   desktop work). Its installers are built and tested only in CI ("Build app",
   job `desktop`); they are unsigned. Details: *The desktop app* in `README.md`.
+- Installers reach people through GitHub Releases (public, `…/releases/latest`).
+  A release is made only by a manual "Build app" run with `release` ticked (job
+  `release`, tag `v0.1.<run number>`); pushes only build. Do not publish one
+  without the owner asking. Details: *Publishing a release* in `README.md`.
 - Before content or data work in a new container: `pip install pypinyin` and
   `npm ci` in `app/`. The checkers and `tools/build_data.py` stop without them.
 - After a data rebuild: `cd app && npm test && npm run build && node tests/e2e/smoke.mjs`.
