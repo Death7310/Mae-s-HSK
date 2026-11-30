@@ -272,6 +272,9 @@ installers; `<n>` is the run number, the same one the file names carry.
   To take one back, delete it on the Releases page, and its tag under *Tags*.
 - Nothing is published if a test fails, or if the APK is not signed with the
   project key (next section).
+- A release run that is cancelled or fails while publishing can leave a draft
+  release behind (visible only to the owner). Delete the draft on the Releases
+  page, then start a new run; running the same one again is refused.
 - The link to give to people is
   `https://github.com/Death7310/Mae-s-HSK/releases/latest`: it always opens the
   newest release.

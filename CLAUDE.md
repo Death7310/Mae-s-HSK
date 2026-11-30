@@ -68,6 +68,12 @@ Update this when it changes. Figures: the status table in `README.md`.
   A release is made only by a manual "Build app" run with `release` ticked (job
   `release`, tag `v0.1.<run number>`); pushes only build. Do not publish one
   without the owner asking. Details: *Publishing a release* in `README.md`.
+- No release exists yet (30 Nov 2026). The repository secret
+  `ANDROID_KEYSTORE_PASSWORD` has never reached a build (builds 8–17 all signed
+  the APK with a throw-away key), and the `release` job refuses such an APK.
+  First step: the owner saves the secret (*Signing the Android app*), then a
+  release run. Check a build's Android job for the "Throw-away signing key"
+  warning before starting one.
 - Before content or data work in a new container: `pip install pypinyin` and
   `npm ci` in `app/`. The checkers and `tools/build_data.py` stop without them.
 - After a data rebuild: `cd app && npm test && npm run build && node tests/e2e/smoke.mjs`.
