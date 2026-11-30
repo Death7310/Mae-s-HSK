@@ -34,7 +34,10 @@ let n = 0;
 const snap = async (name) => shots && page.screenshot({ path: join(shots, `${String(++n).padStart(2, '0')}-${name}.png`) });
 
 async function start() {
-  app = await electron.launch({ executablePath: program, args, timeout: 90000 });
+  // Five minutes: the Intel build's first start through Rosetta on a CI Mac
+  // takes about as long as the 90 seconds allowed before, and went over it in
+  // four runs out of seven.
+  app = await electron.launch({ executablePath: program, args, timeout: 300000 });
   page = await app.firstWindow();
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(String(e)));
